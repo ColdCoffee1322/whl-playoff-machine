@@ -1,1 +1,665 @@
-whl_playoff_machine_reseeded_playin.html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WHL Playoff Machine</title>
+  <style>
+    :root{--bg:#f8fafc;--card:#fff;--text:#0f172a;--muted:#64748b;--line:#e2e8f0;--green:#dcfce7;--green-text:#166534;--red:#fee2e2;--red-text:#991b1b;--blue:#dbeafe;--blue-text:#1e40af;--amber:#fef3c7;--amber-text:#92400e;--amber-soft:#fffbeb;--amber-line:#fcd34d;--slate:#0f172a;--purple:#f3e8ff;--purple-text:#6b21a8}
+    *{box-sizing:border-box} body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--text)}
+    .wrap{max-width:1400px;margin:0 auto;padding:24px}
+    .top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+    h1{margin:0 0 8px 0;font-size:32px}.sub{color:var(--muted);font-size:14px}
+    button{border:0;border-radius:14px;padding:10px 14px;font-weight:700;cursor:pointer}
+    .reset{background:var(--slate);color:#fff}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:24px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:20px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+    .card h2{margin:0 0 16px 0;font-size:24px}
+    .table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:14px}
+    th,td{padding:10px 12px;text-align:left;border-bottom:1px solid #f1f5f9}
+    th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+    tr.in-row{background:#ecfdf5}
+    .status{display:inline-block;border-radius:999px;padding:4px 8px;font-size:12px;font-weight:700}
+    .status.in{background:var(--green);color:var(--green-text)}.status.out{background:var(--red);color:var(--red-text)}
+    .note-row td{font-size:12px;color:var(--muted);background:#f8fafc}
+    .bracket-grid{display:grid;gap:12px;margin-top:18px}
+    .mini{border:1px solid var(--line);border-radius:18px;padding:14px}
+    .mini .lbl{font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+    .mini .match{margin-top:6px;font-weight:700}
+    .playin{border:1px solid var(--amber-line);background:var(--amber-soft);color:var(--amber-text);border-radius:18px;padding:14px;font-size:14px}
+    .schedule,.playoff-sim{margin-top:24px}
+    .day,.round{margin-top:24px}
+    .day h3,.round h3{margin:0 0 12px 0;font-size:20px}
+    .game,.series{border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px;background:white}
+    .game-top,.series-top{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+    .picked{font-size:12px;color:var(--muted);font-weight:700}
+    .btns{display:flex;flex-wrap:wrap;gap:8px}
+    .b-reg{background:var(--blue);color:var(--blue-text)}.b-ot{background:var(--amber);color:var(--amber-text)}
+    .advance{background:var(--purple);color:var(--purple-text)}
+    .playin-btn{background:#fde68a;color:#92400e}
+    button:disabled{opacity:.45;cursor:not-allowed}
+    .legend{font-size:12px;color:var(--muted);margin-top:6px}
+    .bracket-meta{margin-top:10px;display:grid;gap:10px}
+    .teamline{display:flex;align-items:center;gap:10px}
+    .badge{width:32px;height:32px;border-radius:999px;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex:0 0 32px}
+    .meta-text{font-size:12px;color:var(--muted);line-height:1.4}
+    .sim-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+    .notice{font-size:14px;color:var(--muted)}
+    @media (max-width: 980px){ .grid,.sim-grid{grid-template-columns:1fr} }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>WHL Playoff Machine</h1>
+      <div class="sub">Updated after March 17 games. Tiebreakers: points, wins, head-to-head points, goal differential, head-to-head goal differential, then goals scored. If 8th and 9th are tied in points, it flags a one-game tiebreaker for the last playoff spot.</div>
+    </div>
+    <button class="reset" id="resetBtn">Reset season</button>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>East standings</h2>
+      <div class="table-wrap"><table id="eastTable"></table></div>
+      <div id="eastBracket" class="bracket-grid"></div>
+    </div>
+
+    <div class="card">
+      <h2>West standings</h2>
+      <div class="table-wrap"><table id="westTable"></table></div>
+      <div id="westBracket" class="bracket-grid"></div>
+    </div>
+  </div>
+
+  <div class="card schedule">
+    <h2>Remaining schedule</h2>
+    <div class="legend">Reg win = 2 points to winner. OT win = 2 points to winner and 1 point to loser. Once a game is picked, it locks.</div>
+    <div id="schedule"></div>
+  </div>
+
+  <div class="card playoff-sim">
+    <h2>Playoff simulator</h2>
+    <div class="legend">Once every remaining regular-season game is picked, you can choose winners round by round. Semi-finals are reseeded: highest remaining seed faces lowest remaining seed.</div>
+    <div id="playoffSim"></div>
+  </div>
+</div>
+
+<script>
+const teamMeta = {
+  "Prince Albert": { streak: 3, color: "#15803d", mark: "PA", addIfIn:false },
+  "Medicine Hat": { streak: 4, color: "#ea580c", mark: "MH", addIfIn:false },
+  "Edmonton": { streak: 2, color: "#d97706", mark: "EDM", addIfIn:false },
+  "Calgary": { streak: 2, color: "#dc2626", mark: "CGY", addIfIn:false },
+  "Brandon": { streak: 3, color: "#a16207", mark: "BWK", addIfIn:false },
+  "Saskatoon": { streak: 6, color: "#ca8a04", mark: "SAS", addIfIn:false },
+  "Regina": { streak: 0, color: "#1d4ed8", mark: "REG", addIfIn:true },
+  "Red Deer": { streak: 0, color: "#b91c1c", mark: "RD", addIfIn:true },
+  "Moose Jaw": { streak: 0, color: "#ef4444", mark: "MJ", addIfIn:true },
+  "Lethbridge": { streak: 0, color: "#2563eb", mark: "LET", addIfIn:false },
+  "Swift Current": { streak: 0, color: "#475569", mark: "SC", addIfIn:false },
+
+  "Everett": { streak: 21, color: "#0f766e", mark: "EVT", addIfIn:false },
+  "Penticton": { streak: 1, color: "#60a5fa", mark: "PEN", addIfIn:false },
+  "Kelowna": { streak: 1, color: "#0891b2", mark: "KEL", addIfIn:false },
+  "Prince George": { streak: 5, color: "#dc2626", mark: "PG", addIfIn:false },
+  "Spokane": { streak: 3, color: "#e11d48", mark: "SPO", addIfIn:false },
+  "Kamloops": { streak: 1, color: "#ea580c", mark: "KAM", addIfIn:false },
+  "Seattle": { streak: 1, color: "#1d4ed8", mark: "SEA", addIfIn:true },
+  "Portland": { streak: 14, color: "#111827", mark: "POR", addIfIn:true },
+  "Victoria": { streak: 2, color: "#2563eb", mark: "VIC", addIfIn:true },
+  "Tri-City": { streak: 0, color: "#1e3a8a", mark: "TRI", addIfIn:false },
+  "Vancouver": { streak: 0, color: "#dc2626", mark: "VAN", addIfIn:false },
+  "Wenatchee": { streak: 0, color: "#1d4ed8", mark: "WEN", addIfIn:false }
+};
+
+const playoffHistory = {
+  "Medicine Hat|Swift Current": "Last met: 2025 Rd 1",
+  "Medicine Hat|Prince Albert": "Last met: 2025 Rd 2",
+  "Medicine Hat|Edmonton": "Last met: 2019 Rd 1",
+  "Medicine Hat|Saskatoon": "Last met: 2013 Rd 1",
+  "Medicine Hat|Brandon": "Last met: 2018 Rd 1",
+  "Medicine Hat|Lethbridge": "Last met: 2025 Rd 3",
+  "Medicine Hat|Calgary": "Last met: 2015 Rd 2",
+  "Medicine Hat|Red Deer": "Last met: 2024 Rd 1",
+  "Medicine Hat|Regina": "Last met: 2007 Rd 2",
+  "Medicine Hat|Moose Jaw": "Last met: 2012 Rd 2",
+  "Brandon|Calgary": "Last met: 2015 Rd 3",
+  "Brandon|Lethbridge": "Last met: 2025 Rd 1",
+  "Brandon|Saskatoon": "Last met: 2010 Rd 2",
+  "Brandon|Edmonton": "Last met: 2016 Rd 1",
+  "Brandon|Prince Albert": "Last met: 2007 Rd 1",
+  "Brandon|Swift Current": "Last met: 2010 Rd 1",
+  "Brandon|Red Deer": "Last met: 2022 Rd 1",
+  "Brandon|Regina": "Last met: 2015 Rd 2",
+  "Brandon|Moose Jaw": "Last met: 2024 Rd 1",
+  "Calgary|Swift Current": "Last met: 2013 Rd 1",
+  "Calgary|Prince Albert": "Last met: 1999 Rd 3",
+  "Calgary|Edmonton": "Last met: 2019 Rd 2",
+  "Calgary|Saskatoon": "Last met: 2025 Rd 1",
+  "Calgary|Lethbridge": "Last met: 2025 Rd 2",
+  "Calgary|Red Deer": "Last met: 2023 Rd 1",
+  "Calgary|Regina": "Last met: 2017 Rd 1",
+  "Calgary|Moose Jaw": "Last met: 2010 Rd 1",
+  "Lethbridge|Swift Current": "Last met: 2024 Rd 1",
+  "Lethbridge|Prince Albert": "Last met: 1999 Rd 1",
+  "Lethbridge|Edmonton": "Last met: 2022 Rd 1",
+  "Lethbridge|Saskatoon": "Last met: 2009 Rd 1",
+  "Lethbridge|Red Deer": "Last met: 2018 Rd 1",
+  "Lethbridge|Regina": "Last met: 2017 Rd 3",
+  "Lethbridge|Moose Jaw": "Last met: 2023 Rd 1",
+  "Saskatoon|Prince Albert": "Last met: 2024 Rd 1",
+  "Saskatoon|Edmonton": "Last met: Never met in the playoffs",
+  "Saskatoon|Swift Current": "Last met: 1995 Rd 1",
+  "Saskatoon|Red Deer": "Last met: 2024 Rd 2",
+  "Saskatoon|Regina": "Last met: 2023 Rd 1",
+  "Saskatoon|Moose Jaw": "Last met: 2024 Rd 3",
+  "Edmonton|Prince Albert": "Last met: 2025 Rd 1",
+  "Edmonton|Red Deer": "Last met: 2022 Rd 2",
+  "Edmonton|Moose Jaw": "Last met: 2012 Rd 3",
+  "Prince Albert|Swift Current": "Last met: 2000 Rd 1",
+  "Prince Albert|Red Deer": "Last met: 2019 Rd 1",
+  "Prince Albert|Regina": "Last met: 1998 Rd 2",
+  "Prince Albert|Moose Jaw": "Last met: 2018 Rd 1",
+  "Swift Current|Red Deer": "Last met: 2001 Rd 3",
+  "Swift Current|Regina": "Last met: 2018 Rd 1",
+  "Swift Current|Moose Jaw": "Last met: 2024 Rd 2",
+  "Red Deer|Regina": "Last met: 2016 Rd 2",
+  "Red Deer|Moose Jaw": "Last met: 2004 Rd 2",
+  "Regina|Moose Jaw": "Last met: 2012 Rd 1",
+
+  "Everett|Seattle": "Last met: 2025 Rd 1",
+  "Everett|Victoria": "Last met: 2017 Rd 1",
+  "Everett|Spokane": "Last met: 2019 Rd 2",
+  "Everett|Prince George": "Last met: 2007 Rd 2",
+  "Everett|Portland": "Last met: 2025 Rd 2",
+  "Everett|Vancouver": "Last met: 2024 Rd 1",
+  "Everett|Tri-City": "Last met: 2019 Rd 1",
+  "Everett|Wenatchee": "Last met: 2005 Rd 2",
+  "Everett|Kelowna": "Last met: 2010 Rd 1",
+  "Everett|Kamloops": "Last met: data not entered yet",
+  "Everett|Penticton": "Last met: data not entered yet",
+  "Victoria|Vancouver": "Last met: 2019 Rd 2",
+  "Victoria|Tri-City": "Last met: 2025 Rd 1",
+  "Victoria|Portland": "Last met: 2024 Rd 1",
+  "Victoria|Seattle": "Last met: 1982 Rd 2",
+  "Victoria|Spokane": "Last met: 2025 Rd 2",
+  "Victoria|Prince George": "Last met: 2015 Rd 1",
+  "Victoria|Wenatchee": "Last met: data not entered yet",
+  "Victoria|Kamloops": "Last met: 2019 Rd 1",
+  "Victoria|Kelowna": "Last met: 2016 Rd 2",
+  "Victoria|Penticton": "Last met: data not entered yet",
+  "Spokane|Vancouver": "Last met: 2025 Rd 1",
+  "Spokane|Tri-City": "Last met: 2013 Rd 1",
+  "Spokane|Seattle": "Last met: 2009 Rd 4",
+  "Spokane|Prince George": "Last met: 2024 Rd 1",
+  "Spokane|Portland": "Last met: 2025 Rd 3",
+  "Spokane|Wenatchee": "Last met: 2000 Rd 4",
+  "Spokane|Kamloops": "Last met: 2022 Rd 1",
+  "Spokane|Kelowna": "Last met: 2003 Rd 2",
+  "Spokane|Penticton": "Last met: data not entered yet",
+  "Prince George|Vancouver": "Last met: 2009 Rd 1",
+  "Prince George|Tri-City": "Last met: 2023 Rd 1",
+  "Prince George|Portland": "Last met: 2025 Rd 1",
+  "Prince George|Seattle": "Last met: 2023 Rd 2",
+  "Prince George|Wenatchee": "Last met: 2002 Rd 1",
+  "Prince George|Kamloops": "Last met: 2007 Rd 1",
+  "Prince George|Kelowna": "Last met: 2024 Rd 2",
+  "Prince George|Penticton": "Last met: data not entered yet",
+  "Portland|Seattle": "Last met: 2022 Rd 2",
+  "Portland|Vancouver": "Last met: 2014 Rd 1",
+  "Portland|Tri-City": "Last met: 2012 Rd 3",
+  "Portland|Wenatchee": "Last met: 2011 Rd 4",
+  "Portland|Kamloops": "Last met: 2023 Rd 2",
+  "Portland|Kelowna": "Last met: 2017 Rd 2",
+  "Portland|Penticton": "Last met: data not entered yet",
+  "Vancouver|Seattle": "Last met: 2019 Rd 1",
+  "Vancouver|Tri-City": "Last met: 2011 Rd 1",
+  "Vancouver|Wenatchee": "Last met: data not entered yet",
+  "Vancouver|Kamloops": "Last met: 2023 Rd 1",
+  "Vancouver|Kelowna": "Last met: 2009 Rd 3",
+  "Vancouver|Penticton": "Last met: data not entered yet",
+  "Tri-City|Seattle": "Last met: 2017 Rd 1",
+  "Tri-City|Wenatchee": "Last met: data not entered yet",
+  "Tri-City|Kamloops": "Last met: 2008 Rd 1",
+  "Tri-City|Kelowna": "Last met: 2018 Rd 1",
+  "Tri-City|Penticton": "Last met: data not entered yet",
+  "Seattle|Wenatchee": "Last met: 2023 Rd 4",
+  "Seattle|Kamloops": "Last met: 2023 Rd 3",
+  "Seattle|Kelowna": "Last met: 2023 Rd 1",
+  "Seattle|Penticton": "Last met: data not entered yet",
+  "Wenatchee|Kamloops": "Last met: 2005 Rd 1",
+  "Wenatchee|Kelowna": "Last met: 2024 Rd 1",
+  "Wenatchee|Penticton": "Last met: data not entered yet",
+  "Kamloops|Kelowna": "Last met: 2017 Rd 1",
+  "Kamloops|Penticton": "Last met: data not entered yet",
+  "Kelowna|Penticton": "Last met: data not entered yet"
+};
+
+const initialTeams = [
+  { conference: "East", team: "Prince Albert", gp: 66, pts: 106, wins: 50, gf: 294, ga: 161, gd: 133 },
+  { conference: "East", team: "Medicine Hat", gp: 66, pts: 104, wins: 48, gf: 331, ga: 202, gd: 129 },
+  { conference: "East", team: "Edmonton", gp: 65, pts: 89, wins: 42, gf: 273, ga: 202, gd: 71 },
+  { conference: "East", team: "Calgary", gp: 65, pts: 83, wins: 37, gf: 238, ga: 204, gd: 34 },
+  { conference: "East", team: "Brandon", gp: 65, pts: 78, wins: 38, gf: 257, ga: 230, gd: 27 },
+  { conference: "East", team: "Saskatoon", gp: 65, pts: 73, wins: 33, gf: 214, ga: 214, gd: 0 },
+  { conference: "East", team: "Regina", gp: 66, pts: 59, wins: 25, gf: 225, ga: 271, gd: -46 },
+  { conference: "East", team: "Red Deer", gp: 65, pts: 56, wins: 25, gf: 188, ga: 246, gd: -58 },
+  { conference: "East", team: "Moose Jaw", gp: 66, pts: 55, wins: 24, gf: 229, ga: 291, gd: -62 },
+  { conference: "East", team: "Lethbridge", gp: 65, pts: 38, wins: 17, gf: 189, ga: 305, gd: -116 },
+  { conference: "East", team: "Swift Current", gp: 66, pts: 37, wins: 14, gf: 174, ga: 321, gd: -147 },
+
+  { conference: "West", team: "Everett", gp: 66, pts: 115, wins: 56, gf: 292, ga: 161, gd: 131 },
+  { conference: "West", team: "Penticton", gp: 66, pts: 94, wins: 42, gf: 255, ga: 186, gd: 69 },
+  { conference: "West", team: "Kelowna", gp: 66, pts: 85, wins: 38, gf: 258, ga: 213, gd: 45 },
+  { conference: "West", team: "Prince George", gp: 66, pts: 86, wins: 42, gf: 236, ga: 182, gd: 54 },
+  { conference: "West", team: "Spokane", gp: 64, pts: 69, wins: 35, gf: 214, ga: 200, gd: 14 },
+  { conference: "West", team: "Kamloops", gp: 66, pts: 71, wins: 29, gf: 251, ga: 241, gd: 10 },
+  { conference: "West", team: "Seattle", gp: 65, pts: 66, wins: 28, gf: 210, ga: 234, gd: -24 },
+  { conference: "West", team: "Portland", gp: 66, pts: 65, wins: 29, gf: 227, ga: 256, gd: -29 },
+  { conference: "West", team: "Victoria", gp: 66, pts: 65, wins: 28, gf: 203, ga: 242, gd: -39 },
+  { conference: "West", team: "Tri-City", gp: 65, pts: 57, wins: 26, gf: 176, ga: 236, gd: -60 },
+  { conference: "West", team: "Vancouver", gp: 66, pts: 53, wins: 25, gf: 190, ga: 271, gd: -81 },
+  { conference: "West", team: "Wenatchee", gp: 66, pts: 53, wins: 24, gf: 180, ga: 235, gd: -55 }
+];
+
+const initialSchedule = [
+  { date: "Mar 18", away: "Red Deer", home: "Lethbridge" },
+  { date: "Mar 18", away: "Brandon", home: "Saskatoon" },
+  { date: "Mar 18", away: "Calgary", home: "Edmonton" },
+  { date: "Mar 20", away: "Edmonton", home: "Lethbridge" },
+  { date: "Mar 20", away: "Saskatoon", home: "Prince Albert" },
+  { date: "Mar 20", away: "Medicine Hat", home: "Red Deer" },
+  { date: "Mar 20", away: "Brandon", home: "Regina" },
+  { date: "Mar 20", away: "Moose Jaw", home: "Swift Current" },
+  { date: "Mar 20", away: "Vancouver", home: "Kamloops" },
+  { date: "Mar 20", away: "Everett", home: "Wenatchee" },
+  { date: "Mar 20", away: "Prince George", home: "Victoria" },
+  { date: "Mar 20", away: "Kelowna", home: "Penticton" },
+  { date: "Mar 20", away: "Spokane", home: "Seattle" },
+  { date: "Mar 20", away: "Portland", home: "Tri-City" },
+  { date: "Mar 21", away: "Regina", home: "Brandon" },
+  { date: "Mar 21", away: "Lethbridge", home: "Calgary" },
+  { date: "Mar 21", away: "Swift Current", home: "Moose Jaw" },
+  { date: "Mar 21", away: "Red Deer", home: "Medicine Hat" },
+  { date: "Mar 21", away: "Prince Albert", home: "Saskatoon" },
+  { date: "Mar 21", away: "Seattle", home: "Portland" },
+  { date: "Mar 21", away: "Penticton", home: "Kelowna" },
+  { date: "Mar 21", away: "Prince George", home: "Victoria" },
+  { date: "Mar 21", away: "Tri-City", home: "Spokane" },
+  { date: "Mar 21", away: "Wenatchee", home: "Everett" },
+  { date: "Mar 21", away: "Kamloops", home: "Vancouver" },
+  { date: "Mar 22", away: "Calgary", home: "Edmonton" },
+  { date: "Mar 22", away: "Seattle", home: "Spokane" }
+].map((game, index) => ({ ...game, id: index, picked: null }));
+
+const baseHeadToHeadPoints = {
+  "Calgary|Brandon": { aPoints: 8, bPoints: 4 },
+  "Moose Jaw|Red Deer": { aPoints: 8, bPoints: 2 },
+  "Regina|Moose Jaw": { aPoints: 8, bPoints: 4 },
+  "Red Deer|Regina": { aPoints: 8, bPoints: 4 },
+  "Prince Albert|Medicine Hat": { aPoints: 4, bPoints: 4 },
+  "Brandon|Saskatoon": { aPoints: 8, bPoints: 6 },
+  "Prince George|Kelowna": { aPoints: 8, bPoints: 4 },
+  "Kamloops|Spokane": { aPoints: 8, bPoints: 2 },
+  "Seattle|Kamloops": { aPoints: 8, bPoints: 4 },
+  "Portland|Seattle": { aPoints: 8, bPoints: 4 },
+  "Victoria|Portland": { aPoints: 8, bPoints: 4 },
+  "Victoria|Kamloops": { aPoints: 4, bPoints: 4 },
+  "Victoria|Seattle": { aPoints: 4, bPoints: 4 },
+  "Spokane|Seattle": { aPoints: 6, bPoints: 2 }
+};
+
+const TEAM_SET = new Set(initialTeams.map(t => t.team));
+let teams = structuredClone(initialTeams);
+let games = structuredClone(initialSchedule);
+let h2hPoints = structuredClone(baseHeadToHeadPoints);
+let playoff = null;
+
+function pairKey(a,b){ return `${a}|${b}`; }
+function getHeadToHeadRecord(a,b,map){
+  const key1 = pairKey(a,b), key2 = pairKey(b,a);
+  if(map[key1]) return map[key1];
+  if(map[key2]) return { aPoints: map[key2].bPoints, bPoints: map[key2].aPoints };
+  return null;
+}
+function getHistory(a,b){
+  const key1 = pairKey(a,b), key2 = pairKey(b,a);
+  return playoffHistory[key1] || playoffHistory[key2] || "Last met: data not entered yet";
+}
+function effectiveStreak(team, qualifiedSet){
+  const meta = teamMeta[team] || {streak:0, addIfIn:false};
+  return meta.streak + (meta.addIfIn && qualifiedSet.has(team) ? 1 : 0);
+}
+function teamBadge(team){
+  const meta = teamMeta[team] || { color:"#64748b", mark: team.slice(0,3).toUpperCase(), streak:0 };
+  return `<span class="badge" style="background:${meta.color}">${meta.mark}</span>`;
+}
+function buildGamesRemainingMap() {
+  const counts = {};
+  initialTeams.forEach(team => counts[team.team] = 68 - team.gp);
+  games.forEach(game => {
+    if (game.picked) {
+      if (TEAM_SET.has(game.home)) counts[game.home] -= 1;
+      if (TEAM_SET.has(game.away)) counts[game.away] -= 1;
+    }
+  });
+  return counts;
+}
+function sorter(a,b){
+  if(a.conference !== b.conference) return a.conference.localeCompare(b.conference);
+  if(b.pts !== a.pts) return b.pts - a.pts;
+  if(b.wins !== a.wins) return b.wins - a.wins;
+  const h2h = getHeadToHeadRecord(a.team,b.team,h2hPoints);
+  if(h2h && h2h.aPoints !== h2h.bPoints) return h2h.bPoints - h2h.aPoints;
+  if(b.gd !== a.gd) return b.gd - a.gd;
+  if(b.gf !== a.gf) return b.gf - a.gf;
+  return a.team.localeCompare(b.team);
+}
+function tieNote(team, nextTeam){
+  if(!team || !nextTeam || team.conference !== nextTeam.conference || team.pts !== nextTeam.pts || team.wins !== nextTeam.wins) return null;
+  const h2h = getHeadToHeadRecord(team.team, nextTeam.team, h2hPoints);
+  if(h2h && h2h.aPoints !== h2h.bPoints) return `${team.team} ahead on head-to-head points`;
+  if(team.gd !== nextTeam.gd) return `Tiebreak goes to goal differential — not simulated`;
+  if(team.gf !== nextTeam.gf) return `${team.team} ahead on goals scored`;
+  return `Tie still unresolved in simulator`;
+}
+function groupByDate(arr){ return arr.reduce((acc,g)=>{ (acc[g.date] ||= []).push(g); return acc; }, {}); }
+
+function applyResult(gameId, winner, loser, type){
+  const game = games.find(g => g.id === gameId);
+  if(!game || game.picked) return;
+  teams = teams.map(team => {
+    if(team.team === winner) return {...team, pts: team.pts + 2, wins: team.wins + 1, gp: team.gp + 1};
+    if(team.team === loser) return {...team, pts: team.pts + (type === "OT" ? 1 : 0), gp: team.gp + 1};
+    return team;
+  });
+  if(TEAM_SET.has(winner) && TEAM_SET.has(loser)){
+    const key1 = pairKey(winner, loser), key2 = pairKey(loser, winner);
+    if(h2hPoints[key1]){
+      h2hPoints[key1] = {...h2hPoints[key1], aPoints: h2hPoints[key1].aPoints + 2, bPoints: h2hPoints[key1].bPoints + (type === "OT" ? 1 : 0)};
+    } else if(h2hPoints[key2]){
+      h2hPoints[key2] = {...h2hPoints[key2], aPoints: h2hPoints[key2].aPoints + (type === "OT" ? 1 : 0), bPoints: h2hPoints[key2].bPoints + 2};
+    } else {
+      h2hPoints[key1] = { aPoints: 2, bPoints: type === "OT" ? 1 : 0 };
+    }
+  }
+  games = games.map(g => g.id === gameId ? {...g, picked: { winner, loser, type }} : g);
+  playoff = null;
+  render();
+}
+function resetSeason(){ teams = structuredClone(initialTeams); games = structuredClone(initialSchedule); h2hPoints = structuredClone(baseHeadToHeadPoints); playoff = null; render(); }
+
+function buildConferenceSeeds(confName){
+  const conf = [...teams].sort(sorter).filter(t => t.conference === confName);
+  const top8 = conf.slice(0,8).map(t => t.team);
+  const bubble = conf[8]?.team || null;
+  const needsPlayIn = !!(conf[7] && conf[8] && conf[7].pts === conf[8].pts);
+  return {conf, top8, bubble, needsPlayIn};
+}
+
+function matchupCard(seedLabel, teamA, teamB, qualifiedSet, extraNote=""){
+  const streakA = effectiveStreak(teamA, qualifiedSet);
+  const streakB = effectiveStreak(teamB, qualifiedSet);
+  return `
+    <div class="mini">
+      <div class="lbl">${seedLabel}</div>
+      <div class="match">${teamA} vs ${teamB}</div>
+      <div class="bracket-meta">
+        <div class="teamline">${teamBadge(teamA)} <div class="meta-text">${teamA} playoff streak: ${streakA}</div></div>
+        <div class="teamline">${teamBadge(teamB)} <div class="meta-text">${teamB} playoff streak: ${streakB}</div></div>
+        <div class="meta-text">${getHistory(teamA, teamB)}</div>
+        ${extraNote ? `<div class="meta-text">${extraNote}</div>` : ``}
+      </div>
+    </div>
+  `;
+}
+
+function renderTable(title, confTeams){
+  const gamesRemaining = buildGamesRemainingMap();
+  const info = buildConferenceSeeds(title);
+  const playoffTeams = info.top8, bubbleTeam = info.bubble, needsPlayInGame = info.needsPlayIn;
+  const qualifiedSet = new Set(playoffTeams.concat(needsPlayInGame && bubbleTeam ? [bubbleTeam] : []));
+  let html = `<thead><tr><th>Seed</th><th>Team</th><th>PTS</th><th>W</th><th>GP</th><th>GR</th><th>Status</th></tr></thead><tbody>`;
+  confTeams.forEach((team, index) => {
+    const inPlayoffs = index < 8;
+    html += `<tr class="${inPlayoffs ? 'in-row' : ''}"><td>${inPlayoffs ? index + 1 : '-'}</td><td>${team.team}</td><td>${team.pts}</td><td>${team.wins}</td><td>${team.gp}</td><td>${gamesRemaining[team.team]}</td><td><span class="status ${inPlayoffs ? 'in' : 'out'}">${inPlayoffs ? 'In' : 'Out'}</span></td></tr>`;
+    const note = tieNote(team, confTeams[index+1]);
+    if(note) html += `<tr class="note-row"><td colspan="7">${note}</td></tr>`;
+  });
+  html += `</tbody>`;
+  document.getElementById(title.toLowerCase() + "Table").innerHTML = html;
+
+  let bracket = "";
+  if(needsPlayInGame){
+    bracket += `<div class="playin">Last playoff spot tie: ${playoffTeams[7]} and ${bubbleTeam} are tied in points for 8th, so this would go to a one-game tiebreaker for the final playoff spot.</div>`;
+    bracket += matchupCard("8-seed play-in", playoffTeams[7], bubbleTeam, qualifiedSet, "Winner becomes the 8 seed.");
+    bracket += `<div class="mini"><div class="lbl">1 vs 8</div><div class="match">${playoffTeams[0]} vs ${playoffTeams[7]} / ${bubbleTeam}</div><div class="meta-text" style="margin-top:8px">Play-in needed for the 8 seed, so playoff-history note is not shown here yet.</div></div>`;
+  } else {
+    bracket += matchupCard("1 vs 8", playoffTeams[0], playoffTeams[7], qualifiedSet);
+  }
+  bracket += matchupCard("4 vs 5", playoffTeams[3], playoffTeams[4], qualifiedSet);
+  bracket += matchupCard("2 vs 7", playoffTeams[1], playoffTeams[6], qualifiedSet);
+  bracket += matchupCard("3 vs 6", playoffTeams[2], playoffTeams[5], qualifiedSet);
+  document.getElementById(title.toLowerCase() + "Bracket").innerHTML = bracket;
+}
+
+function renderSchedule(){
+  const grouped = groupByDate(games);
+  let html = "";
+  Object.keys(grouped).forEach(date => {
+    html += `<div class="day"><h3>${date}</h3>`;
+    grouped[date].forEach(game => {
+      const locked = !!game.picked;
+      html += `<div class="game"><div class="game-top"><div><strong>${game.away} @ ${game.home}</strong></div><div class="picked">${locked ? `Picked: ${game.picked.winner} ${game.picked.type}` : ''}</div></div><div class="btns">
+      <button class="b-reg" ${locked ? 'disabled' : ''} onclick="applyResult(${game.id}, '${game.away}', '${game.home}', 'REG')">${game.away} Reg Win</button>
+      <button class="b-ot" ${locked ? 'disabled' : ''} onclick="applyResult(${game.id}, '${game.away}', '${game.home}', 'OT')">${game.away} OT Win</button>
+      <button class="b-reg" ${locked ? 'disabled' : ''} onclick="applyResult(${game.id}, '${game.home}', '${game.away}', 'REG')">${game.home} Reg Win</button>
+      <button class="b-ot" ${locked ? 'disabled' : ''} onclick="applyResult(${game.id}, '${game.home}', '${game.away}', 'OT')">${game.home} OT Win</button>
+      </div></div>`;
+    });
+    html += `</div>`;
+  });
+  document.getElementById("schedule").innerHTML = html;
+}
+
+function initPlayoffState() {
+  const east = buildConferenceSeeds("East");
+  const west = buildConferenceSeeds("West");
+  playoff = {
+    eastPlayIn: null,
+    westPlayIn: null,
+    eastR1: [null, null, null, null],
+    westR1: [null, null, null, null],
+    eastR2: [null, null],
+    westR2: [null, null],
+    eastChamp: null,
+    westChamp: null,
+    leagueChamp: null,
+    eastNeedsPlayIn: east.needsPlayIn,
+    westNeedsPlayIn: west.needsPlayIn
+  };
+}
+
+function currentQualifiedSet(){
+  const east = buildConferenceSeeds("East");
+  const west = buildConferenceSeeds("West");
+  const set = new Set();
+  east.top8.forEach(t=>set.add(t));
+  west.top8.forEach(t=>set.add(t));
+  if(east.needsPlayIn && east.bubble) set.add(east.bubble);
+  if(west.needsPlayIn && west.bubble) set.add(west.bubble);
+  return set;
+}
+
+function pickSeriesWinner(roundKey, index, winner){
+  if (!playoff) initPlayoffState();
+  playoff[roundKey][index] = winner;
+  if(roundKey === "eastR1"){ playoff.eastR2 = [null,null]; playoff.eastChamp = null; playoff.leagueChamp = null; }
+  if(roundKey === "westR1"){ playoff.westR2 = [null,null]; playoff.westChamp = null; playoff.leagueChamp = null; }
+  if(roundKey === "eastR2"){ playoff.eastChamp = null; playoff.leagueChamp = null; }
+  if(roundKey === "westR2"){ playoff.westChamp = null; playoff.leagueChamp = null; }
+  renderPlayoffSim();
+}
+function pickSingle(key, winner){
+  if (!playoff) initPlayoffState();
+  playoff[key] = winner;
+  if(key === "eastChamp" || key === "westChamp") playoff.leagueChamp = null;
+  renderPlayoffSim();
+}
+
+function singleSeriesBlock(label, teamA, teamB, key, qualifiedSet, btnClass="advance"){
+  if(!teamA || !teamB) return "";
+  const picked = playoff?.[key] || null;
+  return `
+    <div class="series">
+      <div class="series-top">
+        <div><strong>${label}: ${teamA} vs ${teamB}</strong></div>
+        <div class="picked">${picked ? `Winner: ${picked}` : ''}</div>
+      </div>
+      <div class="bracket-meta">
+        <div class="teamline">${teamBadge(teamA)} <div class="meta-text">${teamA} playoff streak: ${effectiveStreak(teamA, qualifiedSet)}</div></div>
+        <div class="teamline">${teamBadge(teamB)} <div class="meta-text">${teamB} playoff streak: ${effectiveStreak(teamB, qualifiedSet)}</div></div>
+        <div class="meta-text">${getHistory(teamA, teamB)}</div>
+      </div>
+      <div class="btns" style="margin-top:10px">
+        <button class="${btnClass}" onclick="pickSingle('${key}', '${teamA}')">${teamA} advances</button>
+        <button class="${btnClass}" onclick="pickSingle('${key}', '${teamB}')">${teamB} advances</button>
+      </div>
+    </div>
+  `;
+}
+
+function seriesBlock(label, teamA, teamB, roundKey, index, qualifiedSet){
+  if(!teamA || !teamB) return "";
+  const picked = playoff?.[roundKey]?.[index] || null;
+  return `
+    <div class="series">
+      <div class="series-top">
+        <div><strong>${label}: ${teamA} vs ${teamB}</strong></div>
+        <div class="picked">${picked ? `Winner: ${picked}` : ''}</div>
+      </div>
+      <div class="bracket-meta">
+        <div class="teamline">${teamBadge(teamA)} <div class="meta-text">${teamA} playoff streak: ${effectiveStreak(teamA, qualifiedSet)}</div></div>
+        <div class="teamline">${teamBadge(teamB)} <div class="meta-text">${teamB} playoff streak: ${effectiveStreak(teamB, qualifiedSet)}</div></div>
+        <div class="meta-text">${getHistory(teamA, teamB)}</div>
+      </div>
+      <div class="btns" style="margin-top:10px">
+        <button class="advance" onclick="pickSeriesWinner('${roundKey}', ${index}, '${teamA}')">${teamA} advances</button>
+        <button class="advance" onclick="pickSeriesWinner('${roundKey}', ${index}, '${teamB}')">${teamB} advances</button>
+      </div>
+    </div>
+  `;
+}
+
+function reseedPairings(seedMap, winners){
+  const ordered = winners.slice().sort((a,b) => seedMap[a] - seedMap[b]);
+  return [[ordered[0], ordered[3]], [ordered[1], ordered[2]]];
+}
+
+function renderPlayoffSim(){
+  const el = document.getElementById("playoffSim");
+  const allPicked = games.every(g => g.picked);
+  if(!allPicked){
+    el.innerHTML = `<div class="notice">Finish picking every remaining regular-season game to unlock the playoff simulator.</div>`;
+    return;
+  }
+  if(!playoff) initPlayoffState();
+
+  const eastInfo = buildConferenceSeeds("East");
+  const westInfo = buildConferenceSeeds("West");
+  const qualifiedSet = currentQualifiedSet();
+
+  const east8 = eastInfo.needsPlayIn ? (playoff.eastPlayIn || null) : eastInfo.top8[7];
+  const west8 = westInfo.needsPlayIn ? (playoff.westPlayIn || null) : westInfo.top8[7];
+
+  const eastSeeds = {
+    [eastInfo.top8[0]]:1,[eastInfo.top8[1]]:2,[eastInfo.top8[2]]:3,[eastInfo.top8[3]]:4,[eastInfo.top8[4]]:5,[eastInfo.top8[5]]:6,[eastInfo.top8[6]]:7
+  };
+  if(east8) eastSeeds[east8] = 8;
+
+  const westSeeds = {
+    [westInfo.top8[0]]:1,[westInfo.top8[1]]:2,[westInfo.top8[2]]:3,[westInfo.top8[3]]:4,[westInfo.top8[4]]:5,[westInfo.top8[5]]:6,[westInfo.top8[6]]:7
+  };
+  if(west8) westSeeds[west8] = 8;
+
+  const eastR1 = east8 ? [
+    [eastInfo.top8[0], east8],
+    [eastInfo.top8[3], eastInfo.top8[4]],
+    [eastInfo.top8[1], eastInfo.top8[6]],
+    [eastInfo.top8[2], eastInfo.top8[5]]
+  ] : null;
+  const westR1 = west8 ? [
+    [westInfo.top8[0], west8],
+    [westInfo.top8[3], westInfo.top8[4]],
+    [westInfo.top8[1], westInfo.top8[6]],
+    [westInfo.top8[2], westInfo.top8[5]]
+  ] : null;
+
+  const eastR1WinnersReady = playoff.eastR1.every(Boolean);
+  const westR1WinnersReady = playoff.westR1.every(Boolean);
+
+  const eastSemiPairs = eastR1WinnersReady ? reseedPairings(eastSeeds, playoff.eastR1) : null;
+  const westSemiPairs = westR1WinnersReady ? reseedPairings(westSeeds, playoff.westR1) : null;
+
+  const eastFinal = playoff.eastR2[0] && playoff.eastR2[1] ? [playoff.eastR2[0], playoff.eastR2[1]] : null;
+  const westFinal = playoff.westR2[0] && playoff.westR2[1] ? [playoff.westR2[0], playoff.westR2[1]] : null;
+  const leagueFinal = playoff.eastChamp && playoff.westChamp ? [playoff.eastChamp, playoff.westChamp] : null;
+
+  el.innerHTML = `
+    <div class="sim-grid">
+      <div>
+        <div class="round"><h3>East Round 1</h3>
+          ${eastInfo.needsPlayIn ? singleSeriesBlock("8-seed play-in", eastInfo.top8[7], eastInfo.bubble, "eastPlayIn", qualifiedSet, "playin-btn") : `<div class="notice">No East play-in game needed.</div>`}
+          ${eastR1 ? seriesBlock("1 vs 8", eastR1[0][0], eastR1[0][1], "eastR1", 0, qualifiedSet) : `<div class="notice">Pick the East play-in winner to set the 8 seed.</div>`}
+          ${eastR1 ? seriesBlock("4 vs 5", eastR1[1][0], eastR1[1][1], "eastR1", 1, qualifiedSet) : ``}
+          ${eastR1 ? seriesBlock("2 vs 7", eastR1[2][0], eastR1[2][1], "eastR1", 2, qualifiedSet) : ``}
+          ${eastR1 ? seriesBlock("3 vs 6", eastR1[3][0], eastR1[3][1], "eastR1", 3, qualifiedSet) : ``}
+        </div>
+        <div class="round"><h3>East Semi-Finals (reseeded)</h3>
+          ${eastSemiPairs ? seriesBlock("Semi 1", eastSemiPairs[0][0], eastSemiPairs[0][1], "eastR2", 0, qualifiedSet) : `<div class="notice">Pick all East Round 1 winners to unlock this round.</div>`}
+          ${eastSemiPairs ? seriesBlock("Semi 2", eastSemiPairs[1][0], eastSemiPairs[1][1], "eastR2", 1, qualifiedSet) : ``}
+        </div>
+        <div class="round"><h3>East Final</h3>
+          ${eastFinal ? singleSeriesBlock("Conference Final", eastFinal[0], eastFinal[1], "eastChamp", qualifiedSet) : `<div class="notice">Pick East semi-final winners to unlock this round.</div>`}
+        </div>
+      </div>
+      <div>
+        <div class="round"><h3>West Round 1</h3>
+          ${westInfo.needsPlayIn ? singleSeriesBlock("8-seed play-in", westInfo.top8[7], westInfo.bubble, "westPlayIn", qualifiedSet, "playin-btn") : `<div class="notice">No West play-in game needed.</div>`}
+          ${westR1 ? seriesBlock("1 vs 8", westR1[0][0], westR1[0][1], "westR1", 0, qualifiedSet) : `<div class="notice">Pick the West play-in winner to set the 8 seed.</div>`}
+          ${westR1 ? seriesBlock("4 vs 5", westR1[1][0], westR1[1][1], "westR1", 1, qualifiedSet) : ``}
+          ${westR1 ? seriesBlock("2 vs 7", westR1[2][0], westR1[2][1], "westR1", 2, qualifiedSet) : ``}
+          ${westR1 ? seriesBlock("3 vs 6", westR1[3][0], westR1[3][1], "westR1", 3, qualifiedSet) : ``}
+        </div>
+        <div class="round"><h3>West Semi-Finals (reseeded)</h3>
+          ${westSemiPairs ? seriesBlock("Semi 1", westSemiPairs[0][0], westSemiPairs[0][1], "westR2", 0, qualifiedSet) : `<div class="notice">Pick all West Round 1 winners to unlock this round.</div>`}
+          ${westSemiPairs ? seriesBlock("Semi 2", westSemiPairs[1][0], westSemiPairs[1][1], "westR2", 1, qualifiedSet) : ``}
+        </div>
+        <div class="round"><h3>West Final</h3>
+          ${westFinal ? singleSeriesBlock("Conference Final", westFinal[0], westFinal[1], "westChamp", qualifiedSet) : `<div class="notice">Pick West semi-final winners to unlock this round.</div>`}
+        </div>
+      </div>
+    </div>
+    <div class="round"><h3>WHL Final</h3>
+      ${leagueFinal ? singleSeriesBlock("League Final", leagueFinal[0], leagueFinal[1], "leagueChamp", qualifiedSet) : `<div class="notice">Pick both conference champions to unlock the WHL Final.</div>`}
+      ${playoff?.leagueChamp ? `<div class="playin" style="margin-top:12px">${playoff.leagueChamp} wins the simulated WHL championship.</div>` : ``}
+    </div>
+  `;
+}
+
+function render(){
+  const sorted = [...teams].sort(sorter);
+  renderTable("East", sorted.filter(t => t.conference === "East"));
+  renderTable("West", sorted.filter(t => t.conference === "West"));
+  renderSchedule();
+  renderPlayoffSim();
+}
+document.getElementById("resetBtn").addEventListener("click", resetSeason);
+window.applyResult = applyResult;
+window.pickSeriesWinner = pickSeriesWinner;
+window.pickSingle = pickSingle;
+render();
+</script>
+</body>
+</html>
